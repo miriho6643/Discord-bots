@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Local secrets
+vars.py
+!vars.py.example
+
+# Runtime data and logs
+logs/
+json/*.json
+uploads/
+data.json
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

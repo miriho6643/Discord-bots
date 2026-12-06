@@ -1,0 +1,4 @@
+discord.py>=2.4,<3
+mcrcon>=0.7,<1
+requests>=2.31,<3
+yt-dlp>=2024.1
