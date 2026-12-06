@@ -1,19 +1,12 @@
+from vars import *
 import discord
 from discord.ext import commands
 from discord import app_commands
 import io
 import asyncio
-import os
 import re
 import logging
 from datetime import datetime
-import dotenv
-    
-dotenv.load_dotenv()
-
-TOKEN = os.getenv("TOKEN")
-if not TOKEN:
-    raise RuntimeError("Set the TOKEN environment variable before starting the bot.")
 
 TICKET_KATEGORIE_ID = 1577411018206748722
 BEWERBUNG_LOG_CHANNEL_ID = 1577411179025014825
@@ -308,4 +301,4 @@ async def on_ready():
     await bot.tree.sync()
     print(f"Bot online als {bot.user}")
 
-bot.run(TOKEN)
+bot.run(STEINCHENTOKEN)
