@@ -1,5 +1,6 @@
 import discord
 from discord.ext import commands
+import asyncio
 import json
 import logging
 import os
@@ -7,6 +8,7 @@ import sys
 import tempfile
 from mcrcon import MCRcon
 from vars import *
+from aiohttp import web
 
 for stream in (sys.stdout, sys.stderr):
     if hasattr(stream, "reconfigure"):
@@ -21,6 +23,55 @@ intents.members = True
 intents.presences = True
 
 bot = commands.Bot(command_prefix="!", intents=intents)
+invite_server_runner = None
+discord_invite_url = None
+invite_lock = asyncio.Lock()
+
+
+async def discord_invite_response(request):
+    global discord_invite_url
+
+    if discord_invite_url is None:
+        async with invite_lock:
+            if discord_invite_url is None:
+                try:
+                    for guild in bot.guilds:
+                        member = guild.me
+                        if member is None:
+                            continue
+                        channel = discord.utils.find(
+                            lambda candidate: candidate.permissions_for(member).create_instant_invite,
+                            guild.text_channels,
+                        )
+                        if channel is not None:
+                            invite = await channel.create_invite(max_age=0, max_uses=0)
+                            discord_invite_url = invite.url
+                            break
+                except discord.HTTPException:
+                    logger.exception("Failed to create a Discord invite for the HTTP endpoint.")
+                    return web.Response(status=503, text="Unable to create a Discord invite.")
+
+    if discord_invite_url is None:
+        return web.Response(status=503, text="No channel is available to create a Discord invite.")
+    return web.Response(text=f"{discord_invite_url}\n", content_type="text/plain")
+
+
+async def start_invite_server():
+    global invite_server_runner
+    if invite_server_runner is not None:
+        return
+
+    app = web.Application()
+    app.router.add_route("*", "/{path:.*}", discord_invite_response)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    try:
+        await web.TCPSite(runner, host="0.0.0.0", port=57).start()
+    except Exception:
+        await runner.cleanup()
+        raise
+    invite_server_runner = runner
+    logger.info("Discord invite HTTP server listening on port 57.")
 
 # =========================
 # MEMBER VERIFICATION
@@ -371,6 +422,7 @@ views_registered = False
 @bot.event
 async def on_ready():
     global views_registered
+    await start_invite_server()
     if not views_registered:
         bot.add_view(MemberView())
         bot.add_view(SupportView())
